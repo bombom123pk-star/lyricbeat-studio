@@ -1602,10 +1602,112 @@ class _StudioHomePageState extends State<StudioHomePage> with SingleTickerProvid
     );
   }
 
+  void _applyBgPreset(String name, List<(Color, Color)> stops) {
+    final seg = (_durationSec > 1 ? _durationSec : 30.0) / stops.length;
+    setState(() {
+      _keyframes = [
+        for (var i = 0; i < stops.length; i++)
+          BgColorKeyframe(
+            id: 'preset_${name}_$i',
+            startSec: double.parse((i * seg).toStringAsFixed(1)),
+            endSec: double.parse(((i + 1) * seg).toStringAsFixed(1)),
+            colorTop: stops[i].$1,
+            colorBottom: stops[i].$2,
+            fadeSec: 1.8,
+          ),
+      ];
+    });
+    _snack('Tema uygulandı: $name');
+  }
+
   Widget _buildBackgroundTimelineTab() {
+    final presets = <(String, List<(Color, Color)>)>[
+      ('Cyberpunk', [(const Color(0xFF1A0B2E), const Color(0xFF0A192F)), (const Color(0xFF4A006E), const Color(0xFF003566)), (const Color(0xFF140826), const Color(0xFF005F73))]),
+      ('Love Sunset', [(const Color(0xFF3C093C), const Color(0xFF160B29)), (const Color(0xFF800F2F), const Color(0xFF3C096C)), (const Color(0xFF590D22), const Color(0xFF240046))]),
+      ('Ocean Deep', [(const Color(0xFF03045E), const Color(0xFF023E8A)), (const Color(0xFF0077B6), const Color(0xFF0A2A43)), (const Color(0xFF023047), const Color(0xFF001219))]),
+      ('Midnight Gold', [(const Color(0xFF1A140B), const Color(0xFF0A0908)), (const Color(0xFF3D2B1F), const Color(0xFF1B150E)), (const Color(0xFF2A1E0F), const Color(0xFF090912))]),
+      ('Emerald', [(const Color(0xFF062C22), const Color(0xFF090D16)), (const Color(0xFF0B4F3E), const Color(0xFF061E29)), (const Color(0xFF08201E), const Color(0xFF0D1B2A))]),
+    ];
+
     return ListView(
       padding: const EdgeInsets.all(14),
       children: [
+        // Live horizontal color timeline strip with playhead
+        ValueListenableBuilder<double>(
+          valueListenable: _uiTimeNotifier,
+          builder: (ctx, sec, _) {
+            final ratio = (_durationSec > 0 ? sec / _durationSec : 0.0).clamp(0.0, 1.0);
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Zaman Çizelgesi Önizleme', style: TextStyle(fontSize: 12, color: Colors.white60)),
+                const SizedBox(height: 6),
+                LayoutBuilder(
+                  builder: (ctx, c) => Stack(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: Row(
+                          children: _keyframes.map((kf) {
+                            final flex = ((kf.endSec - kf.startSec).clamp(0.5, 600.0) * 10).round();
+                            return Expanded(
+                              flex: flex,
+                              child: GestureDetector(
+                                onTap: () => _seekTo(kf.startSec),
+                                child: Container(
+                                  height: 26,
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(colors: [kf.colorTop, kf.colorBottom]),
+                                  ),
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                      ),
+                      Positioned(
+                        left: (c.maxWidth * ratio - 1.5).clamp(0.0, c.maxWidth - 3),
+                        top: 0,
+                        bottom: 0,
+                        child: Container(width: 3, color: Colors.white),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: 12),
+
+        // 1-tap ready-made theme presets
+        const Text('Hazır Temalar', style: TextStyle(fontSize: 12, color: Colors.white70, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 6),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: presets.map((p) {
+              return Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () => _applyBgPreset(p.$1, p.$2),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      gradient: LinearGradient(colors: [p.$2.first.$1, p.$2[1].$1]),
+                      border: Border.all(color: Colors.white24),
+                    ),
+                    child: Text(p.$1, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white)),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ),
+        const SizedBox(height: 14),
+
         Row(
           children: [
             const Expanded(
@@ -1647,11 +1749,21 @@ class _StudioHomePageState extends State<StudioHomePage> with SingleTickerProvid
     );
   }
 
+  void _shiftAllLyrics(double deltaSec) {
+    setState(() {
+      for (final l in _lyrics) {
+        l.startSec = (l.startSec + deltaSec).clamp(0.0, _durationSec > 0 ? _durationSec : 999.0);
+        l.endSec = (l.endSec + deltaSec).clamp(l.startSec + 0.4, _durationSec > l.startSec ? _durationSec : l.startSec + 1.0);
+      }
+    });
+    _snack('Tüm altyazılar ${deltaSec > 0 ? '+' : ''}${deltaSec.toStringAsFixed(1)} sn kaydırıldı.');
+  }
+
   Widget _buildLyricsEditorTab() {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
           child: Row(
             children: [
               Expanded(
@@ -1677,6 +1789,40 @@ class _StudioHomePageState extends State<StudioHomePage> with SingleTickerProvid
                 },
                 icon: const Icon(Icons.add_rounded, size: 18),
                 label: const Text('Satır'),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+          child: Row(
+            children: [
+              ActionChip(
+                avatar: const Icon(Icons.fast_rewind_rounded, size: 14),
+                label: const Text('-0.5 sn', style: TextStyle(fontSize: 11)),
+                onPressed: () => _shiftAllLyrics(-0.5),
+              ),
+              const SizedBox(width: 6),
+              ActionChip(
+                avatar: const Icon(Icons.fast_forward_rounded, size: 14),
+                label: const Text('+0.5 sn', style: TextStyle(fontSize: 11)),
+                onPressed: () => _shiftAllLyrics(0.5),
+              ),
+              const SizedBox(width: 6),
+              ActionChip(
+                avatar: const Icon(Icons.auto_fix_high_rounded, size: 14),
+                label: const Text('Eşit Dağıt', style: TextStyle(fontSize: 11)),
+                onPressed: () {
+                  final text = _lyrics.map((e) => e.text).join('\n');
+                  final dist = SubtitleCodec.autoDistribute(text, _durationSec);
+                  if (dist.isNotEmpty) {
+                    setState(() {
+                      _lyrics = dist;
+                      _tapSyncIndex = 0;
+                    });
+                    _snack('Satırlar şarkı süresine eşit dağıtıldı.');
+                  }
+                },
               ),
             ],
           ),
