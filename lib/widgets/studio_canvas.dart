@@ -400,7 +400,7 @@ void _drawLyricLine({
 
 void _paintBlenderLyricCached(Canvas canvas, String text, TextStyle base, double maxW, Color accent, bool ecoMode) {
   final layers = ecoMode ? 2 : 3;
-  final key = 'b|${text}|${base.fontFamily}|${base.fontSize?.round()}|${maxW.round()}|${accent.toARGB32()}|$layers';
+  final key = 'b|$text|${base.fontFamily}|${base.fontSize?.round()}|${maxW.round()}|${accent.toARGB32()}|$layers';
   if (_lyricCache.key != key || _lyricCache.front == null) {
     final measure = TextPainter(
       text: TextSpan(text: text, style: base),
